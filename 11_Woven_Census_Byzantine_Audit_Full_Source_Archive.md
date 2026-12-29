@@ -2027,7 +2027,7 @@ terminating Byzantine consensus algorithm.
 10. Original sources and attribution
 
   • Dahlia Malkhi and Michael Reiter, Byzantine quorum systems (1997). ACM STOC, DOI
-     10.1145/258533.258650. Core quorum intersection predates this design. https://doi.org/10.1145/258533.2
+     10.1145/258533.258650. Core quorum intersection predates this design. https://doi.org/10.1145/258533.258650
   • Dahlia Malkhi, Michael K. Reiter, and Avishai Wool, The Load and Availability of Byzan-
      tine Quorum Systems (2000), SIAM Journal on Computing 29(6). The adversarial mask-
      ing/availability tradition predates this design. https://users.ece.cmu.edu/~reiter/papers/2000/JoC.pdf

@@ -1,0 +1,506 @@
+  The Woven Ledger Census: Exact Fork Bounds, Typed
+         Contracts, and the Liveness Boundary
+   Source-based formalization, constructive attacks, executable state-machine
+                     refinement, and falsification record
+
+           Independent technical research supplement to We Come Apart
+
+                                       13 November 2026
+
+
+Status and findings
+Research classification: PROVED conditional combinatorial theorems; EXECUTED crypto-
+graphic and geometric research verifier; REFUTED unrestricted standalone Byzantine consensus
+and liveness claims; UNRESOLVED production security, network consensus, epochs, stable failure-
+domain independence, data availability, privacy, legal enforceability, and economic performance.
+Scientific answer: The theoretical papers can be authored now, but a publication advertising a
+finished Byzantine consensus protocol cannot. The current program is an authenticated certificate
+and deterministic contract-verification engine, not a live, independently verified implementation of
+PBFT, Tendermint/CometBFT, or HotStuff. A full adversarial node-to-node consensus specification
+would need a proved view-change/pacemaker/locking design or a rigorous refinement to an existing
+consensus engine. This document distinguishes mathematical truth from runnable fixtures and
+from unsupported production claims.
+
+
+1. What Census means, and what it does not
+There are two separate notions in the user’s research history. The earlier Census → Prime →
+Regime → Colony → Guild line observes schemas, drift, effective sample size, witness identi-
+fiability and evidence under constraints; RGT’s exact algebraic census is likewise an enumera-
+tive/mathematical program. Neither is a Byzantine decision procedure merely by producing an
+exact count. The Woven Ledger program below creates a different, explicitly defined census of
+authenticated validator keys, quorum votes and resource/policy dependencies. Its connec-
+tion to the earlier Census idea is methodological—exact enumeration of a constrained state space—
+not an inherited blockchain safety proof. GAE, Brigade, RGT, Novelty Engine, and the source-code
+research systems are NOT invoked by any of the tests here.
+Let a trusted genesis fix a network domain d, epoch e, two signing-key populations V_w,V_e, their
+public keys, the current owner-key registry and the initial application state. The census is
+
+
+                        𝒞0 = (𝑑, 𝑒, 𝑉𝑤 , 𝑉𝑒 , 𝐾owner , 𝑆0 , Hash(code version)).                 (1)
+
+In the historical V3 source the hash of the code version is not a native genesis field; in the new V4
+research application the policy domain is pinned by verifier configuration but not securely negoti-
+ated over a network. Equation (1) is the desired production specification, NOT a statement that
+original V3 already implemented code-version governance.
+An observed vote multiset is not consensus:
+
+
+                𝒱𝑎,ℎ = {(𝑖, 𝐻(𝑚), 𝜎𝑖 ) ∶ 𝑖 ∈ 𝑉𝑎 , Verify𝐾𝑖 (𝑚, 𝜎𝑖 ) = 1}, 𝑎 ∈ {𝑤, 𝑒}.            (2)
+
+
+                                                   1
+Counting distinct authenticated public keys proves only a count of authorized signing keys.
+Whether they have independent administrators, real human identities, network reachability, un-
+compromised keys or honest behavior is outside that count. A byzantine-proposer counterexample
+with zero faulty validators is constructed in the test suite: all four honestly sign different proposals
+and lock the height; neither candidate achieves the quorum of three.
+
+
+2. The exact safety claim
+For an axis a with fixed committee size n_a, threshold q_a, and a single certificate slot (net-
+work,epoch,height,axis), define a QC for wave x by
+
+
+               𝑄𝐶𝑎 (𝑥) = {(𝑖, 𝜎𝑖 ) ∶ 𝑖 ∈ 𝑉𝑎 , |𝑄𝐶𝑎 | ≥ 𝑞𝑎 , Verify(𝑖, 𝜎𝑖 , 𝑥, 𝑎, 𝑒, ℎ) = 1}.        (3)
+
+Honest signer invariant: no correct member signs two distinct wave_hash values for the same (net-
+work,axis,epoch,height). This is a stateful assumption; the V3 SQLite vote guard enforces it while
+durable storage and keys survive, but an adversarial test erases/rolls back that log and demon-
+strates a real double signature.
+
+T1 — Quorum intersection (proved)
+For any two subsets of a population of size n_a with cardinalities at least q_a, the pigeonhole prin-
+ciple gives
+
+
+                      |𝑄𝑎 ∩ 𝑄′𝑎 | = |𝑄𝑎 | + |𝑄′𝑎 | − |𝑄𝑎 ∪ 𝑄′𝑎 | ≥ 2𝑞𝑎 − 𝑛𝑎 ≡ 𝛿𝑎 .                  (4)
+
+When 2q_a>n_a, δ_a>0; otherwise, two disjoint valid quorums may exist with zero equivocation, so
+an unconditional same-slot safety assertion is false. Equation (4) is a combinatorial identity, not a
+new consensus primitive. See Malkhi and Reiter, Byzantine quorum systems (1997).
+For V3’s static committee rule f_a=floor((n_a-1)/3) and q_a=n_a-f_a, we have
+
+
+                                  𝛿𝑎 = 𝑛𝑎 − 2𝑓𝑎 ,       𝑞 𝑎 = 𝑛 𝑎 − 𝑓𝑎 .                            (5)
+
+For n=3f+1 this simplifies to q=2f+1, δ=f+1. Its simple symmetric version does not apply automati-
+cally to weighted stakes, overlapping operator domains, membership rotation, or mutable validator
+registries.
+
+T2 — One-axis safety (proved conditionally)
+If fewer than δ_a signing keys can equivocate inside axis a, two conflicting valid same-slot QC_a
+certificates cannot exist. Proof: T1 requires at least δ_a common signers across two conflicting
+quorums. Correct signers cannot sign both, so all members in the common intersection must be
+faulty. Contradiction when the faulty cardinality is smaller. The existence of a QC requires data
+validation separately; signatures alone do not establish state-transition validity.
+
+
+                          𝐵𝑎 < 𝛿𝑎      ⟹      ¬∃𝑥 ≠ 𝑦 ∶ 𝑄𝐶𝑎 (𝑥) ∧ 𝑄𝐶𝑎 (𝑦).                          (6)
+
+T3 — Dual-axis safety as an OR barrier (proved conditionally)
+The Woven certificate requires the same wave digest to pass both axes:
+
+
+                                   𝑄𝐶𝑤∧𝑒 (𝑥) = 𝑄𝐶𝑤 (𝑥) ∧ 𝑄𝐶𝑒 (𝑥).                                   (7)
+
+
+
+
+                                                    2
+Two distinct dual QCs at one slot require each axis to equivocate beyond its intersection bound.
+Thus:
+
+
+                (𝐵𝑤 < 𝛿𝑤 ∨ 𝐵𝑒 < 𝛿𝑒 )             ⟹        ¬∃𝑥 ≠ 𝑦 ∶ 𝑄𝐶𝑤∧𝑒 (𝑥) ∧ 𝑄𝐶𝑤∧𝑒 (𝑦).               (8)
+
+The AND on commitment supplies an OR safety barrier, but an AND availability requirement: ev-
+ery required axis must deliver q_a valid signed votes. This asymmetry is a consequence of set
+intersection, not a claim of better consensus performance.
+
+T4 — Exact minimum compromised key identities for two dual-QC forks (proved; enumer-
+ated)
+Let the axis key sets share exactly s=|V_w∩V_e| identical public-key identities. Define δ_w=max(0,2q_w-
+n_w) and similarly δ_e. Under a single-slot signing model, the minimum number of distinct key
+identities needing to equivocate in order for two contradictory dual QCs to exist is
+
+
+                                      𝑏key,min = 𝛿𝑤 + 𝛿𝑒 − min(𝑠, 𝛿𝑤 , 𝛿𝑒 ) .                            (9)
+
+Lower bound: T1 requires a bad-signing set of size δ_w on warp and size δ_e on weft. At most
+min(s,δ_w,δ_e) members can satisfy both requirements with the same public key. Their union has
+at least the boxed cardinality.
+Achievability: Select two smallest-intersection quorums of size q_a on each axis, whose intersec-
+tion has exactly δ_a, by partitioning the remaining n_a-δ_a=2(n_a-q_a) keys between the alterna-
+tives. Pick the two forced intersections to share as many of the s cross-axis identities as possible.
+Give those shared and remaining forced-intersection identities to a Byzantine controller, and have
+all other signers vote once on one side. The constructed two QCs exist. This is an existential attack
+under compromised keys; it is not a guarantee that an attacker can induce a fork on demand with
+a network, clients, owner authorizations and correct protocol locks.
+For two independent 4-key rosters with q_w=q_e=3:
+
+   Shared exact signing keys s                       Theoretical b_key,min            Exhaustive enumeration
+                                  0                                        4                              4
+                                  1                                        3                              3
+                                  2                                        2                              2
+                                  3                                        2                              2
+                                  4                                        2                              2
+
+
+The src/census_math.py exhaustive solver enumerates each pair of q-subsets on each axis and
+returns the minimal union of their mandatory double-signers. This re-verifies equation (9) for
+tested committee sizes 3–6 and mixed committee sizes, independently of the closed-form calcu-
+lation. The tests/test_byzantine_counterexamples.py source builds two actual V3 certificate
+objects, each satisfying Ed25519 signature verification and valid owner authorization, at a com-
+mon height and parent, for both s=0 and s=2. A signed_double_vote_evidence map contains both
+raw signature bytes for each equivocal key.
+
+T5 — Key census is not an independent-operator census (counterexample, refutes naive
+resilience)
+Let o:V_w∪V_e→Operators assign each public key to its controlling failure domain. The actual com-
+promise cost, when compromising one operator reveals all its keys, is
+
+
+                𝑏operator,min =         min          |{𝑜(𝑘) ∶ 𝑘 ∈ (𝑄𝑤 ∩ 𝑄′𝑤 ) ∪ (𝑄𝑒 ∩ 𝑄′𝑒 )}| .         (10)
+                                  𝑄𝑤 ,𝑄′𝑤 ,𝑄𝑒 ,𝑄′𝑒
+
+
+                                                           3
+For disjoint four-key committees equation (9) yields b_key,min=4; place the four required keys under
+one operator and (10) becomes one operator. The operator_census.py exhaustively constructs
+a signed-key witness. Therefore the headline “four independent Byzantine corruptions” is false
+without genuine failure-domain independence, even if the public keys are unique and share
+no bytes across axes. Real-world independence needs governance and observability, not a hash or
+an aesthetic grid.
+
+
+3. Weighted census: the linear lower bound can be loose
+For a weighted committee with total signing weight W_a, threshold Q_a, any two weight-quorums
+satisfy
+
+
+                                𝑤(𝑄𝑎 ∩ 𝑄′𝑎 ) ≥ max{0, 2𝑄𝑎 − 𝑊𝑎 }.                              (11)
+
+This is necessary, not always tight with indivisible keys. Counterexample: weights (4,1,1,1), W=7,
+Q=5: equation (11) gives 3, but any certified quorum must contain the weight-4 identity; the exact
+minimum intersection weight is 4. The weighted_census.py solver enumerates all feasible quorums
+and returns the actual overlap and operator-cost witness. An arbitrary stake-weighted V3 imple-
+mentation was not built; weighted census remains a mathematical extension only. If committee
+weights are continuously mutable or keys can be split, the trust model changes.
+
+
+4. Full state transition validity is separate from certificates
+The experimental typed-geometry application stores a sparse lattice occupancy map
+
+               𝑂ℎ ∶ 𝐶𝑤 × 𝐶𝑒 ⇀ 𝑅𝑒𝑠𝑜𝑢𝑟𝑐𝑒𝑠,         Unique(𝑂ℎ ) ⟺ ∀𝑐, |𝑂ℎ (𝑐)| ≤ 1.               (12)
+
+Uniqueness applies to a full coordinate pair (c_w,c_e); an individual warp or weft axis coor-
+dinate may appear in many crossings. The policy interpreter represents UNBOUND, ANNOTATION,
+CROSS_WITNESS and PIN as explicitly distinct modes; a projected crossing is not automatically a
+mechanical or authorization edge. The installed Gap rules constrain specified endpoints by integer
+Manhattan distance, and do not assert preservation of all continuous physical distances.
+For an owner-authorized proposal p with affected set D(p), the new bridge imposes an application
+dependency requirement:
+
+
+                      𝐷(𝑝) = {V3 resource IDs touched by the sole intent},                     (13)
+
+and every V3 touch must be an owner-preserving version advance in this research bridge. Pro-
+posals modifying coordinates, bindings or spacing constraints require the owner/witness approvals
+declared by woven_policy_v01.py. They are bound to the exact proposal hash and to the signed V3
+wave by
+
+
+                              𝑟𝑒𝑞𝑢𝑒𝑠𝑡𝐼𝐷𝑉 3 = ‶ geo-v01-″ ∥ 𝐻𝐺 (𝑝).                             (14)
+
+The signed wave digest includes the intent and its anchored request ID. The supplemental receipt
+describes the full pre/post composite root
+
+
+        𝑅ℎ = 𝐻(V4_COMPOSITE, 𝐺, headℎ , 𝐻(𝑆V3,ℎ ), 𝐻(𝑆geometry,ℎ ), seenℎ , policy domain).    (15)
+
+The verifier recomputes this root from the signed wave, verified policy approvals, resource state
+and deterministic geometry execution. A forged, altered, stale or missing receipt is rejected. A
+V3 certificate alone is not enough to claim valid geometry finality; V3 has no native geometry
+interpreter, so an ordinary V3-only client has not performed this validation.
+
+
+                                                 4
+T6 — Atomic same-ledger geometry transitions (proved under interpreter correctness)
+Let the validators use identical deterministic policy/code versions and initial state. Define the
+transition
+
+
+             𝑆    if owner/witness signatures, versions, occupancy, gaps and dependency census all pass,
+𝛿(𝑆ℎ , 𝑝) = { ℎ+1
+             ⊥    otherwise.
+                                                                                                  (16)
+The bridge computes the next V3 resource state and next geometry state without mutating the
+current ledger, verifies both, then appends the complete certificate/receipt. By induction on h,
+the initial unique-occupancy condition and every checked gap/policy invariant remain true in each
+accepted state. Rejection leaves the prior committed state unchanged. This is a state-machine
+safety proof, not proof of distributed transaction atomicity across separate shards or contractual
+legal effect. The tests execute 24 consecutive signed state transitions with verifiable state roots.
+
+T7 — Valid finality is stronger than a raw certificate (definitional and executed)
+Finalℎ = 𝑄𝐶𝑤 (ℎ) ∧ 𝑄𝐶𝑒 (ℎ) ∧ OwnerAuth(ℎ) ∧ PolicyValid(ℎ) ∧ ParentValid(ℎ) ∧ VersionValid(ℎ).
+                                                                                          (17)
+Hence Final ⇒ OwnerAuth, Final ⇒ QC_w∧QC_e. The converse implications are false: an owner sig-
+nature is not a quorum, and six signed validator votes on an invalid geometry receipt are not a valid
+composite transition. This corrects the earlier overstatement that none of five distinct relationships
+implies any other. Connection, mechanical influence, communication, authorization and fi-
+nality are different predicates, with explicit dependency implications when valid finality
+is defined as a conjunction.
+
+T8 — Certified prefix agreement (conditional proof)
+Assume every correct verifier starts with the same genesis, verifies every parent and application
+transition, and at least one axis meets T2 at every occupied height of the fixed epoch. If two
+accepted histories differ, select the first height h at which their certified wave digests differ. Both
+would then have two valid QCs at that height for the same parent, contradicting T3. Therefore
+accepted histories are prefix-comparable.
+
+
+        SameTrustedGenesis ∧ SafeQC ∧ DeterministicApply ⟹ 𝐻1 ⪯ 𝐻2 ∨ 𝐻2 ⪯ 𝐻1 .                    (18)
+
+This does not prove that the system will ever produce an accepted history, that there is a single so-
+cially legitimate genesis, that state will be available after pruning, or that an epoch change without
+a certified transition is safe.
+
+
+5. What the census does not establish: liveness and Byzantine consensus
+T9 — Both-axis availability (proved counting fact, not progress)
+If b_a validators on axis a refuse to sign, there can be enough nonfaulty responsive votes to reach
+a quorum only if
+
+
+                                 𝑛𝑎 − 𝑏𝑎 ≥ 𝑞𝑎 for both 𝑎 ∈ {𝑤, 𝑒}.                                (19)
+
+Under a valid proposal and eventually delivered responsive honest votes, this condition suffices
+for the single-candidate delivery simulator to commit. It does NOT suffice for arbitrary leader
+schedules, conflicting locked states, Byzantine invalid proposals, network partitions or a real asyn-
+chronous protocol. The simulator uses integer delivery ticks; it does not model cryptographic TLS
+channels, independently running processes or a Tendermint/HotStuff pacemaker.
+
+
+                                                  5
+T10 — All-honest indefinite stall in the current V3 rules (constructive counterexample)
+Take n_w=n_e=4, q_w=q_e=3, with zero Byzantine validators. For each axis, have two honest voters
+sign wave A and the other two honest voters sign authorized competing wave B at the same height.
+Their durable per-height vote record forbids a second signature. Both wave hashes have at most
+two votes on each axis; neither has a certificate. Timeouts or repeated census counting do not free
+the previous votes. The V3 code has no view-change or lock-transfer proof.
+
+
+             |𝑄𝑤 (𝐴)| = |𝑄𝑤 (𝐵)| = |𝑄𝑒 (𝐴)| = |𝑄𝑒 (𝐵)| = 2 < 3, Progress = False.                (20)
+
+This disproves the unconditional “census implies progress” conjecture even without faulty valida-
+tors. A new live protocol must implement a proved round-change mechanism; simply adding round
+to the vote domain and allowing free re-signing can destroy safety. Tendermint/CometBFT pre-
+vote/precommit and lock justification, or HotStuff chained QCs and view-change rules, are appro-
+priate existing bases, not components the Woven Ledger has already recreated. The FLP theorem
+also rules out deterministic guaranteed termination in a fully asynchronous model with even one
+process failure.
+
+T11 — Conditional single-candidate completion (proved in restricted simulator)
+Assume a correct proposer sends exactly one valid candidate, no conflicting signatures were emit-
+ted at this height, the owner approvals exist, and at least q_a honest validators on both axes deliver
+valid votes within bounded delay D_a. By tick max(D_w,D_e) the aggregator can assemble both QCs,
+independently verify the composite transition and append the single wave. The executable simula-
+tor confirms this under delays, duplicate packets and up to one silent validator on each four-member
+axis. This is a restricted completion lemma, not Byzantine liveness.
+
+T12 — Across-epoch safety fails without certified handoff (counterexample)
+Two disjoint trusted-genesis roots with independent validator rosters can each certify conflicting
+height-one transitions while every validator signs only one message. Clients trusting different gen-
+esis roots then accept different histories. These are not two valid histories from the same
+trust root; the result demonstrates why a new epoch’s membership must be selected by a tran-
+sition certified under the old trusted chain, rather than by independently asserted rosters. See
+tests/test_epoch_without_handoff.py. Equation (18) cannot be applied across arbitrary roots.
+
+
+6. Exact committee-risk census (not a real attack-rate estimate)
+Suppose N distinct independently corruptible operators exist, exactly K are corrupted, two com-
+mittee slots of sizes n_w,n_e are disjoint, and the corrupted positions are uniformly random. The
+exact joint distribution is multivariate hypergeometric:
+
+
+                                                       (𝑛𝑖𝑤 )(𝑛𝑗𝑒 )(𝑁−𝑛 𝑤 −𝑛𝑒
+                                                                     𝐾−𝑖−𝑗 )
+                            𝑃 (𝐵𝑤 = 𝑖, 𝐵𝑒 = 𝑗) =                𝑁               .                (21)
+                                                               (𝐾 )
+
+Therefore the probability the necessary committee corruption threshold is met on both axes is
+
+
+                             𝑃both unsafe = ∑ ∑ 𝑃 (𝐵𝑤 = 𝑖, 𝐵𝑒 = 𝑗),                              (22)
+                                           𝑖≥𝛿𝑤 𝑗≥𝛿𝑒
+
+and the probability at least one axis loses that threshold is
+
+
+                              𝑃either unsafe = 𝑃 (𝐵𝑤 ≥ 𝛿𝑤 ∨ 𝐵𝑒 ≥ 𝛿𝑒 ).                           (23)
+
+
+
+                                                  6
+With N=30, K=8, n_w=n_e=10, q_w=q_e=7, δ_w=δ_e=4, exact rational arithmetic gives
+
+                                                196
+                              𝑃both unsafe =         = 0.007534694 … ,                           (24)
+                                               26013
+
+                                                  302
+                               𝑃either unsafe =       = 0.452773613 … ,                          (25)
+                                                  667
+and the probability that both have enough honest voters to form q-signature certificates if all Byzan-
+tine voters are silent is
+
+                                                    365
+                            𝑃both honest quorum =       = 0.547226387 … .                        (26)
+                                                    667
+
+
+
+
+   Figure 1: Small exact census: minimum compromised signing identities versus shared keys
+
+
+
+
+      Figure 2: Necessary corruption thresholds under the fixed, uniform placement model
+
+The first probability is not the probability that an actual Byzantine fork occurs. It is a probabil-
+ity that the membership corruption necessary for a fork is reached under the artificial sampling
+
+
+                                                     7
+model. Real operators are not uniformly corrupted, committees may share operators who control
+distinct keys, adversaries may corrupt after viewing committee assignment, and no adversarial
+network/process simulation has certified a deployment’s risks. The conditional safety/availability
+distinction is independent of these probabilistic numbers.
+
+
+7. Test programme: how the proof was attacked
+The package includes three test groups:
+  1. Original V3 reference regression: the original source and tests are included without
+     modification in baseline_v3/; pytest -q baseline_v3/tests executed independently. These
+     tests check signatures, domain separation, prefix consistency, resource validity and known
+     assumption-breaking counterexamples.
+  2. New census & V4 bridge suite: pytest -q tests, covering set-intersection exact enu-
+     meration, weighted quorums, operator aggregation, real signed conflicting QCs, crash per-
+     sistence, policy owner/witness requirements, occupancy uniqueness, gap contracts, 24-wave
+     hash-linked execution and simulated packet delays.
+  3. Independent adversarial and executable evidence: results/ACTUAL_SIGNED_FORK_COUNTEREXAMPLES.j
+     records both mutually conflicting valid quorum certificates, their signers’ signatures and ver-
+     ifiable double-sign evidence; results/EXACT_QUORUM_CENSUS.json contains exact rational risk
+     calculations; results/SINGLE_PROCESS_EXECUTION_TRACE.json records every signed wave’s
+     composite state root and vote count.
+At least three distinct antagonistic approaches attack each positive claim in docs/ADVERSARIAL_CLAIM_LEDGER.cs
+(i) variation of assumptions and intersection cardinalities; (ii) forged/conflicting authenticated
+signatures; (iii) state-machine and transport schedule counterexamples. The suite’s passing result
+does not certify a software implementation against all possible unmodelled attacks. Known
+failures discovered during this iteration are retained in docs/ENGINEERING_DEFECT_AND_REPAIR_LOG.md
+with the original failing conditions and the modifications made.
+
+
+8. Efficiency, complexity, and niche uses
+The current reference is intentionally inefficient: a full history of length h is replayed on every Cen-
+susLedger.audit call. If each historical height contains constant bounded work, one append costs
+at least Ω(h) and a full h-wave run incurs Ω(h²) cumulative replay. Cryptographic signature verifi-
+cation and policy evaluation costs increase with signers and affected dependencies. The measured
+24-wave single-process time in the trace is useful only to confirm execution; it is not throughput,
+latency or consensus performance, and not comparable to any published BFT benchmark.
+A potentially useful niche is typed cross-domain consent: independently run services could in-
+sist that two constituencies sign the same exact state transition, while affected owners/witnesses
+authorize only their own resources. Another is source-critical provenance: documentary and
+rights-bearing records use pinned, hash-addressed receipts and explicit accountability evidence.
+Those designs may be valuable even when slower than a single-committee BFT ledger. No compar-
+ative advantage has been measured.
+The cost of mandatory dual-axis voting is at least two independent quorum collections. Optional
+annotations and projected crossings are not validator votes. The geometry is not a network topology,
+and a mechanical ripple is not a protocol message or instant finality. Equation (17), not a woven
+picture, defines accepted agreement.
+
+
+9. Security boundary and what must be implemented next
+
+Property                           Present result                     Unresolved gate
+Certificate safety                 Proven conditional quorum          Honest no-double-sign; trusted
+                                   intersection                       static roster; operator registry
+
+
+
+                                                    8
+Property                          Present result                    Unresolved gate
+Owner authorization               Verified Ed25519                 Legal authority, coercion, key
+                                  owner/witness approvals          custody, recovery
+Typed contract correctness        Deterministic V4 application     Native integration with all
+                                  checks                           validators and protocol/code
+                                                                   hash governance
+Prefix finality                   Conditional same-root            State availability, verified
+                                  induction                        checkpoint/pruning, epoch
+                                                                   transition
+Fork accountability               Actual signed equivocation       Misattribution/stolen keys,
+                                  evidence above bound             slashing and appeal rules
+Liveness                          Restricted single-candidate      Proven Byzantine locks, view
+                                  completion only                  change, pacemaker, synchrony
+                                                                   assumptions
+Real network                      Deterministic delayed-packet     Independent processes,
+                                  simulator only                   authenticated transport,
+                                                                   gossip, partitions
+Privacy                           None                             Encryption and access control
+                                                                   without destroying necessary
+                                                                   auditability
+Economic or computational         None                             Matched benchmark against
+improvement                                                        existing consensus cores and
+                                                                   workloads
+Continuous geometry/topology      Not claimed                      Exact no-passage semantics,
+                                                                   robust spatial index and
+                                                                   collision closure
+Cross-shard atomicity             Not claimed                      Explicit transactional
+                                                                   commit/abort/timeout protocol
+Production security               NO-GO                            Independent code audit,
+                                                                   fuzzing, hardened parsing,
+                                                                   replay/snapshot recovery
+
+
+The closest paper-ready statement is therefore: A dual-axis typed-resource certificate system has a
+precise, computable minimum-fork-key census and authenticated, deterministic state-validation se-
+mantics under pinned rosters and no-equivocation assumptions. It is not, in isolation, an eventually
+terminating Byzantine consensus algorithm.
+
+
+10. Original sources and attribution
+   • Dahlia Malkhi and Michael Reiter, Byzantine quorum systems (1997). ACM STOC, DOI
+     10.1145/258533.258650. Core quorum intersection predates this design. https://doi.org/10.1145/258533.2
+   • Dahlia Malkhi, Michael K. Reiter, and Avishai Wool, The Load and Availability of Byzan-
+     tine Quorum Systems (2000), SIAM Journal on Computing 29(6). The adversarial mask-
+     ing/availability tradition predates this design. https://users.ece.cmu.edu/~reiter/papers/2000/JoC.pdf
+   • Michael J. Fischer, Nancy A. Lynch, and Michael S. Paterson, Impossibility of Distributed
+     Consensus with One Faulty Process (1985), JACM 32(2). https://groups.csail.mit.edu/tds/papers/Lynch/
+   • Cynthia Dwork, Nancy Lynch, and Larry Stockmeyer, Consensus in the Presence of Partial
+     Synchrony (1988), JACM. https://research.ibm.com/publications/consensus-in-the-presence-
+     of-partial-synchrony
+   • Maofan Yin, Dahlia Malkhi, Michael K. Reiter, Guy Golan Gueta, and Ittai Abraham,
+     HotStuff: BFT Consensus in the Lens of Blockchain (2019), arXiv:1803.05069.
+     https://arxiv.org/abs/1803.05069
+   • CometBFT formal consensus and signing specifications. https://github.com/cometbft/cometbft/blob/main/s
+     and https://github.com/cometbft/cometbft/blob/main/spec/consensus/signing.md
+
+
+                                                   9
+  • George Danezis, Eleftherios Kokoris Kogias, Alberto Sonnino, and Alexander Spiegelman,
+    Narwhal and Tusk (2022), EuroSys. https://doi.org/10.1145/3492321.3519594
+  • Simon Josefsson and Ilari Liusvaara, RFC 8032: Edwards-Curve Digital Signature Algo-
+    rithm (EdDSA) (2017). https://www.rfc-editor.org/rfc/rfc8032.html
+  • Joshua Endsley Klein, earlier Woven Ledger Interlude IV drafts and V3 research archive (2026).
+    These are the local project sources, not independent consensus literature. Both original V3
+    and typed policy V01 reference implementations are included unchanged with hashes.
+No technical correctness claim in this paper depends on the missing, incorrectly presumed ten-
+section manuscript chapter. No claim is made that GAE, Brigade, RGT, or the Novelty Engine
+produced a Byzantine proof. Nothing in R23 or frozen Chapter 15 was edited.
+
+
+
+
+                                               10
+

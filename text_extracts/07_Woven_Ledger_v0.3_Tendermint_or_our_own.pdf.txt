@@ -1,0 +1,235 @@
+Woven Ledger v0.3: what would make it proven, what would make it better,
+and Tendermint or our own
+13 November 2026, night. This document takes in the v0.2 independent revalidation received today, Woven Ledger
+v0.2: Mathematical and Engineering Revalidation, with 75 tests. I reproduced it. The code for this note is in wo-
+ven_engineering_v03/: 90 tests passing, plus an exact reliability comparison.
+
+
+1. The short answers
+   1. Use Tendermint (CometBFT). Do not invent a consensus protocol.
+        • The “woven” idea is a choice of quorum system: which sets of signatures count as a decision. It is not a
+          new message protocol.
+        • Tendermint’s safety and liveness proofs depend on the quorum system only through three facts:
+            – any two quorums share a correct validator;
+            – the correct validators can form a quorum;
+            – any “weak” set (one big enough to make a validator jump to a later round) contains a correct one.
+        • Change the predicate, prove those three facts for the new predicate, and the published protocol, proofs,
+          tools, light client and production code all carry over. Every newly invented BFT protocol has had to
+          survive years of counterexamples. There is no reason to take that on when the novelty lies elsewhere.
+   2. What would make it proven:
+        • a machine-checked model of Tendermint over the woven predicate;
+        • a written proof that the three quorum facts hold, which is now done exhaustively for the shapes we
+          use (§3);
+        • crash-safe persistence;
+        • a real-network implementation that passes upstream and adversarial tests;
+        • an independent audit.
+      Nothing short of that list is “proven”. §4 sets it out.
+   3. What would make it better. Be honest about what the weave buys, then choose its shape for that purpose
+      (§2). The new finding tonight:
+        • The two-axis product is a dial, not a gain. It is the most fork-resistant design of the three tested, and
+          the one most likely to stall.
+        • Four axes, needing a quorum on any three (the “Loom”), tolerates one whole failed or corrupted
+          axis for both safety and liveness. The two-axis design cannot do that.
+        • Axes help only if they match real, independent failure domains. Examples: different software im-
+          plementations, different operators, different jurisdictions. Otherwise a plain committee of the same
+          size is as good or better.
+
+2. What the weave actually buys (measured, not assumed)
+The v0.2 review proved (its Theorem 3) that, for the same total number of keys and signatures, a two-axis product
+quorum and a single committee need the same minimum number of corrupted keys to fork. The weave changes
+which key sets are dangerous, not how many. I confirmed this, and quantified it.
+loom_reliability.py computes exact probabilities. The setup:
+
+   • the same validators are seated three ways;
+   • the validators sit in 4 failure domains;
+   • each domain can fail as a whole (a client bug, a provider outage, a legal order) with probability p(domain);
+   • each validator can fail on its own with probability p(key).
+“Fork possible” means the faulty validators could sign two conflicting histories. “Stalled” means the honest ones
+cannot finish a decision.
+28 validators in 4 domains of 7:
+
+
+                                                           1
+                                              single committee:        two-axis product:      Loom 3-of-4: fork /
+p(key)                 p(domain)              fork / stall             fork / stall           stall
+0.01                   0                      1e-13 / 1e-13            8e-18 / 4e-07          7e-09 / 7e-09
+0.05                   0                      6e-07 / 6e-07            1e-09 / 9e-04          8e-05 / 8e-05
+0.01                   0.05                   1.4e-02 / 1.4e-02        9.5e-03 / 1.9e-01      1.4e-02 / 1.4e-02
+0.05                   0.05                   2.9e-02 / 2.9e-02        9.5e-03 / 1.9e-01      1.6e-02 / 1.6e-02
+
+
+What the table says:
+   • Two-axis product (v0.1, v0.2). It is always the hardest to fork. It is always the easiest to stall, by one to
+     several orders of magnitude. It is a safety-first ledger: it would rather stop than split. For a register of
+     ownership and consent, that may be the right choice. If so, say so, and plan for the stalls.
+   • Single committee. Against independent failures it is the best of the three. It is simple, and it is what
+     Tendermint already does.
+   • Loom (3-of-4). It is never the best against independent failures. When failures are correlated by domain,
+     it is better than a single committee on both forks and stalls (for example 1.6e-2 against 2.9e-2). That is its
+     niche: when the threat is a whole institution or a whole code base going wrong.
+So the weave is worth having exactly when its threads stand for real, separate things. If the warp and the weft
+are the same kind of operator running the same software, the weave is ornament.
+
+3. The Loom: v0.3 proposal, built and tested tonight
+Definition (woven_tm/loom.py).
+   • There are m axes. A quorum needs a threshold quorum (q_a = n_a − f_a) on at least k of them.
+   • With k = m − b and 2k − m > b, i.e. m ≥ 3b + 1, the Loom tolerates b whole axes failing arbitrarily, for
+     both safety and liveness at once, provided every other axis has at most f_a faults.
+   • This is the n = 3f + 1 rule applied a second time, to the axes themselves. The smallest case is 4 axes, quorum
+     on 3, b = 1.
+Proved by exhaustive check (tests/test_loom.py, every per-axis count vector, seven shapes). The three facts
+Tendermint needs:
+   • two quorums share a correct validator;
+   • the correct validators form a quorum;
+   • weak sets contain a correct validator.
+The tests also check that one more bad axis breaks safety or liveness, so the bound is tight, and that a two-axis
+Loom is exactly the v0.1/v0.2 woven quorum.
+Run in the simulator (4 axes of 4, Tendermint unchanged):
+
+Scenario                                                    Result
+All honest                                                  Agreement; progress
+A whole axis silent                                         Progress continues. The two-axis product stalls with
+                                                            only 2 of 4 weft silent.
+A whole axis Byzantine and trying to fork, plus one         Agreement; progress
+silent and one equivocating validator on other axes
+Two whole axes Byzantine, honest validators                 Fork, as predicted: past b = 1
+partitioned by axis
+
+
+The honest cost:
+   • More validators. At least 4 per axis. Below that, each axis tolerates no faults.
+   • More vulnerable to unstructured attackers. For 16 keys, an attacker who can place faults anywhere breaks
+     a 4×4 Loom with 4 keys (2 on each of two axes), and a single 16-key committee only with 6.
+
+                                                        2
+The Loom is the right tool only for correlated threats.
+Not yet done: roster changes for a Loom are not yet implemented in the ledger, which still handles two-axis
+rosters only. The Loom has not been through the 87-configuration campaign.
+
+4. What would make it proven: the checklist
+
+#                            Step                             Why it is needed            Exit test
+P1                           Quorum facts, written            The exhaustive checks       Referee-style review by
+                             proof. The three facts for       cover the shapes we use;    someone outside the
+                             the product and the              a proof covers every size   project
+                             Loom, as a short paper,
+                             citing the
+                             generalized-quorum
+                             treatments (Malkhi &
+                             Reiter 1998; Losa, Gafni &
+                             Mazières, “Stellar
+                             consensus by
+                             instantiation”, DISC 2019;
+                             Cachin & Tackmann,
+                             “Asymmetric distributed
+                             trust”, 2019)
+P2                           Protocol model. Take the         Tests sample schedules; a   No safety
+                             published TLA+ model             model checker covers        counterexample inside
+                             of Tendermint, replace its       them all for small sizes    the fault structure; the
+                             threshold predicates with                                    expected
+                             the woven and Loom                                           counterexamples outside
+                             predicates, and                                              it are found
+                             model-check: agreement,
+                             validity, lock invariants,
+                             round advance, and the
+                             epoch handoff. Include
+                             v0.2’s Lemma 5 case: one
+                             axis can only
+                             manufacture weak sets.
+P3                           Mechanized proof                 Model checking is           Proof checks
+                             (TLAPS or Ivy) of                bounded
+                             agreement for arbitrary
+                             sizes, parameterized by
+                             the three quorum facts
+P4                           Crash safety. Persist            v0.2’s durable vote fence   No double-signing across
+                             locks, valid values, last        is only part of this        restarts in fault-injection
+                             signed vote and applied                                      runs
+                             height atomically (a
+                             write-ahead log). Test
+                             kill-and-restart, and
+                             disk-rollback attacks.
+
+
+
+
+                                                          3
+#                              Step                             Why it is needed             Exit test
+P5                             Real implementation.             A single-process             Upstream tests pass with
+                               Fork CometBFT and                simulator proves nothing     one axis (no change);
+                               change the quorum                about networks               new tests pass with axes;
+                               predicate wherever                                            a multi-region testnet
+                               two-thirds of voting                                          runs with fault injection
+                               power is checked: vote
+                               sets, commit verification,
+                               light client, evidence,
+                               validator updates. Add
+                               state sync for new
+                               validators.
+P6                             Matched evaluation.              Turns §2’s arithmetic into   Published numbers,
+                               Same hardware and same           measured latency,            including bad ones
+                               fault schedules:                 throughput and stall
+                               unmodified CometBFT,             rates
+                               product, Loom
+P7                             Independent security             Required before any          Report, with findings
+                               audit                            claim of more than           closed
+                                                                “research”
+
+
+Out of the ledger’s reach, and to stay labelled as open:
+     • Personhood (one person, one key);
+     • Anonymous, coercion-resistant voting;
+     • Who chooses the first roster.
+
+5. What would make it better, beyond the Loom
+     1. Name the purpose. If the ledger records ownership and consent (Appendix I), prefer the product or the
+        Loom, and publish the stall policy: what happens, who is told, and how a roster is repaired. A stall must not
+        become an excuse for an unsafe override.
+     2. Make the axes mean something. Each axis should be a different implementation of the same specification,
+        run by different operators in different places. Then a single client bug or a single subpoena takes down at
+        most one axis, and the Loom keeps going.
+     3. Accountable safety. If a fork ever happens, the conflicting signed votes identify the guilty validators: at
+        least f_a + 1 on each of 2k − m axes. Publish that evidence automatically. Without stake there is nothing to
+        slash, but accountability is still worth a great deal in a civic ledger.
+     4. Consent stays in the application. The owner’s signature (and the RMSC paper’s physical-attestation gate,
+        CPC, if supply-chain uses come) belongs in the validity check of a proposal, never in the quorum. v0.2’s
+        read-only monitors (harmony, balance, and in the Colony work, “Pain”) rightly cannot certify anything.
+        Keep it that way.
+     5. Typed contracts. Wire the V4 typed-geometry interpreter into the validity check, with its code hash in the
+        genesis domain (v0.2’s D12).
+
+6. The v0.2 revalidation, and what I accept
+I reran it offline: the manifest verifies (57 of 57 files match), 75 of 75 tests pass, and the five red-team findings
+against my v0.1 reproduce exactly. They are fair, and v0.3 builds on v0.2’s code with the fixes it made:
+     • signatures were not bound to one genesis, so a certificate could be replayed on another ledger;
+     • the state fingerprint left out the validator keys;
+     • a malformed signature crashed the node;
+     • duplicate roster entries were accepted;
+     • new validators were admitted without proving they hold their keys.
+
+
+                                                            4
+Its Theorem 3 (the equal-cost comparison) is correct and important; §2 above extends it with numbers. Its Lemma
+5 is also right, and is consistent with my design note that liveness needs both axes in bound.
+
+7. A note for the book
+A ledger that needs both a warp quorum and a weft quorum is a bicameral legislature: no change unless both
+houses pass it. The arithmetic shows Madison’s old trade in a new material: concurrence makes forgery harder
+and gridlock easier. The Loom is a four-chamber body that can lose any one chamber and still govern. Whether
+Appendix I wants that comparison is the author’s call. It is accurate.
+
+References
+   • Buchman, E., Kwon, J., & Milosevic, Z. (2018). The latest gossip on BFT consensus. arXiv:1807.04938.
+   • Malkhi, D., & Reiter, M. (1998). Byzantine quorum systems. Distributed Computing, 11(4).
+   • Losa, G., Gafni, E., & Mazières, D. (2019). Stellar consensus by instantiation. DISC 2019.
+   • Cachin, C., & Tackmann, B. (2019). Asymmetric distributed trust. OPODIS 2019.
+   • Hirt, M., & Maurer, U. (1997). Complete characterization of adversaries tolerable in secure multi-party
+     computation. PODC 1997.
+   • Malkhi, D., Nayak, K., & Ren, L. (2019). Flexible Byzantine fault tolerance. ACM CCS 2019.
+   • Woven Ledger v0.2: Mathematical and Engineering Revalidation (13 November 2026, received as a reproducible
+     archive).
+
+
+
+
+                                                      5
+

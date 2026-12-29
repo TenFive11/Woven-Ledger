@@ -1,0 +1,41 @@
+EXECUTIVE ARCHITECTURE BRIEF
+Woven Ledger: Orthogonal Topology & Preventative
+Finality
+Conventional Proof-of-Stake blockchains pool voters on one flat plane and punish double-signing after
+forks occur. Woven Ledger enforces two-axis product quorums and seal-before-sign witness
+fencing to prevent equivocation mechanically.
+  A. Standard PoS / BFT — Single Flat Pool                    B. Woven Ledger — Warp × Weft Product Quorum
+                                                              Warp Axis (100% Captured):
+     X     X    X     X    X     X    V     V    V                                            4/4 Compromised
+   Single-Domain Capture (>67% Stake):                        Weft Axis (Honest Guardians):
+    Adversary Quorum Reached                                                                   3/4 Honest Hold
+   Result: Conflicting Fork Finalized                         Result: 0 Conflicting Finality (Fork Impossible)
+   Post-hoc slashing reacts only after damage                 Requires simultaneous Warp AND Weft quorums
+
+   STANDARD CHAIN (Sign First, Slash Later):
+      1. Raw Key Signs         2. Equivocation Live                3. Network Fork            4. Late Slashing
+
+   WOVEN LEDGER (Seal-Before-Sign Fence + Fail-Closed Quarantine):
+     1. Persist Intent     2. 3-of-4 Witness Seal       3. Vault Token Sign                 Ambiguity → Halt
+
+
+At-a-Glance Architectural Contrast
+ System Property           Standard PoS / BFT Blockchains              Woven Ledger Architecture
+ Security Anchor           Speculative staking-token market value &    Orthogonal Warp × Weft product topology
+                           post-hoc slashing deterrence.               & witnessed non-equivocation.
+ Restore / Failover        Stale VM backups or failover scripts        Independent witness watermarks &
+ Risk                      double-sign immediately on restart.         continuity checks quarantine stale replicas.
+ Deadlock                  Binary loop: force a block commit or spin   First-class certified withdrawal (Mu /
+ Resolution                through timeouts indefinitely.              "Unasking") safely closes ill-posed heights.
+ Cryptography &            Permissive library defaults; key rotation   Strict prime-subgroup Ed25519 admission &
+ Keys                      risks consensus-lock amnesia.               lock-preserving generation handoffs.
+What Production Maturity Unlocks
+  Split-Domain Institutional Custody: Place fast cloud execution nodes on Warp and independent
+  legal, cold-hardware, or cross-jurisdictional guardians on Weft—full cloud capture still cannot forge
+  finality.
+  Tokenless High-Assurance Registries: Deliver hard BFT finality for clearing, critical infrastructure,
+  and evidentiary provenance archives without inventing a volatile staking token to make slashing hurt.
+  Snapshot-Safe Operations & Clean Adjudication: Eliminate catastrophic double-sign forks caused
+  by routine disaster-recovery mistakes, while recording formal Mu withdrawal whenever multi-party
+  framings fail to converge.
+

@@ -1,0 +1,743 @@
+  The Woven Ledger: Finality, Consent, and the Price of
+                    Orthogonality
+A first-principles theorem ledger and adversarial proof audit of the original woven
+                                      design
+
+             Independent technical research addendum to We Come Apart
+
+                                        12 November 2026
+
+
+Contents
+1 Status, decisive resolution, and limits                                                               2
+  1.1 A concise theorem map . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .         2
+
+2 I. Formal object and threat model                                                                     3
+  2.1 1. Trusted initial state . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    3
+  2.2 2. Resource threads, intentions, and waves . . . . . . . . . . . . . . . . . . . . . . .          4
+
+3 II. Safety proofs and minimality                                                                      5
+  3.1 Theorem T1 — quorum intersection . . . . . . . . . . . . . . . . . . . . . . . . . . . .          5
+  3.2 Theorem T2 — safety–availability feasibility and the one-third boundary . . . . . . . .           6
+  3.3 Theorem T3 — orthogonal two-axis fork safety . . . . . . . . . . . . . . . . . . . . . .          6
+  3.4 Theorem T4 — authority and resource invariants . . . . . . . . . . . . . . . . . . . .            6
+  3.5 Theorem T5 — all-or-none wave atomicity and disjoint commutativity . . . . . . . . .              7
+  3.6 Theorem T6 — prefix agreement, static epoch . . . . . . . . . . . . . . . . . . . . . .           7
+  3.7 Theorem T7 — cryptographic fork accountability . . . . . . . . . . . . . . . . . . . .            7
+
+4 III. Liveness is independent of safety                                                                8
+  4.1 Proposition T8 — no all-weather progress guarantee          . . . . . . . . . . . . . . . . . .   8
+
+5 IV. Exact orthogonal committee-risk mathematics                                                       8
+  5.1 Theorem T9 — fixed-adversary random disjoint committees . . . . . . . . . . . . . . .             8
+       5.1.1 The decision trade-off . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     9
+
+6 V. Resolution, concurrency, and information mathematics                                                9
+  6.1 1. The ledger has three resolutions . . . . . . . . . . . . . . . . . . . . . . . . . . . .        9
+  6.2 2. Mutual information is not automatically submodular (T11) . . . . . . . . . . . . . .           10
+
+7 VI. What was attacked: three or more adversarial loops per affirmative property                       11
+
+8 VII. Engineering interface, hard boundaries, and migration                                            12
+
+9 VIII. Recommended research architecture and next gates                                                13
+
+10 IX. References and provenance                                                                        13
+
+
+
+
+                                                    1
+1     Status, decisive resolution, and limits
+Research state: Proofs conditional on explicit assumptions, source-code execution, exhaus-
+tive finite committee enumeration, exact combinatorial risk analysis, and destructive negative tests.
+Not a deployed BFT consensus protocol, independently verified formal model, externally audited
+cryptographic product, production key vault, fully asynchronous atomic broadcast, or measured
+throughput improvement. None of the three supplied Interlude IV archives or the WCA book was
+edited. Existing source counts and historical interpretations retain their original status.
+The original WovenLedgerV2 considered an element committed if integer labels in two sets reached
+about two-thirds of each axis. The earlier review identified missing membership verification, signa-
+ture authentication, immutable identity, and adversarial equivocation handling. This work replaces
+that unsafe interface with an experimental certificate verifier whose safety theorem can actually
+be stated and checked. The verifier is not a substitute for the missing network agreement protocol.
+Answer to the central question: no, not every thread must accept every move. Three different
+permissions have been confused:
+    1. Resource/ownership consent is an authorization predicate of the affected resources. Every
+       current owner whose resources leave their control must authorize the exact intent. A trusted
+       resource policy may also demand the receiving party’s signature. Unrelated owners do not
+       vote on it.
+    2. Validator agreement requires a quorum of each named validating committee, not una-
+       nimity of all validators. The warp committee endorses an immutable candidate for a particular
+       position; the weft committee independently certifies the same hash. In the reference imple-
+       mentation both validate common state and owner signatures. This is deliberately not yet two
+       different execution logics.
+    3. State/finality acceptance is performed by each verifying client, which checks both authen-
+       ticated certificates, the complete prior chain, the trusted genesis and the deterministic state
+       transition. An absent or partial certificate changes no state. Under eventual communication,
+       correct replicas should learn the agreed commitment; they need not have individually voted
+       for it.
+We use wave to mean a finite, nonconflicting batch of transactions at one certified ledger
+height. This is our local definition, not the four-round wave terminology of DAG-Rider or the
+three-round wave in Tusk. A wave’s single pair of certificates commits its complete batch, all or
+none. There is no claim here to have implemented DAG-Rider, Tusk, HotStuff, Tendermint or cross-
+shard Byzantine atomic commit.
+
+
+1.1 A concise theorem map
+
+                                                                              What actually supports
+ID                         Statement                     Status               it
+T1                         Two size-𝑞 subsets of         Proved               Set inclusion/exclusion
+                           an 𝑛-member                                        and exhaustive checks
+                           committee intersect in                             for 𝑛 = 4, 7, 10
+                           at least 2𝑞 − 𝑛
+                           members
+T2                         One-axis same-slot            Conditional proof    T1, unforgeability and
+                           safety holds when                                  durable signing
+                           2𝑞 − 𝑛 > 𝑓 and honest                              invariant
+                           signers never
+                           equivocate
+T3                         Two-axis fork safety          Conditional proof    Both certificates
+                           follows if at least one                            require that axis;
+                           axis satisfies T2                                  reduction to T2
+
+
+
+                                                     2
+                                                                                What actually supports
+ID                       Statement                      Status                  it
+T4                       Certified wave                 Conditional proof       Ed25519 checks and
+                         changes only                                           deterministic
+                         authorized, valid                                      transition; tests of
+                         resource versions                                      failures
+T5                       A wave is atomic;              Conditional proof       Two-pass validation,
+                         distinct resources                                     no shared resource
+                         inside it commute                                      IDs, all-or-none state
+                                                                                update
+T6                       The certified history is       Conditional proof       T2/T3 and parent-hash
+                         a prefix-compatible                                    induction, static epoch
+                         chain
+T7                       Two conflicting                Conditional proof       QC set intersection
+                         same-slot valid QCs                                    and signed message
+                         expose at least 2𝑞 − 𝑛                                 evidence
+                         equivocal signer keys
+                         per axis
+T8                       This reference does            Constructive            Vote-splitting without
+                         not guarantee                  counterexample          view changes;
+                         liveness, fair inclusion                               withholding/partition
+                         or uncensorability                                     tests
+T9                       Disjoint random                Exact conditional       Hypergeometric
+                         committees can                 probability             enumeration for fixed
+                         reduce a                                               adversarial population
+                         simultaneous-fault
+                         event while increasing
+                         an either-axis failure
+                         event
+T10                      Local conflict-free            Conditional proof /     Disjoint-state
+                         groups admit parallel          unmeasured              commutation and
+                         state checking; no                                     greedy scheduler tests
+                         performance speedup
+                         follows
+T11                      Unconditional                  Proved                  XOR, 1-bit synergy;
+                         mutual-information             counterexample          conditional-
+                         selection is not                                       independence
+                         submodular                                             sufficient-case proof
+
+
+
+2     I. Formal object and threat model
+2.1 1. Trusted initial state
+Define a static epoch 𝑒 = 0, trust-root identifier 𝑔 , ledger network identifier 𝑑, and two validator
+rosters:
+
+
+                             𝑉𝑤 = {𝑣1𝑤 , … , 𝑣𝑛𝑤𝑤 }, 𝑉𝑒 = {𝑣1𝑒 , … , 𝑣𝑛𝑒 𝑒 }.                           (1)
+
+Each roster binds a unique public signing key per identity. Both lists and all owner public keys
+are pinned inside a trusted genesis hash:
+
+
+                        𝐺 = 𝐻(GENESIS ∥ canon(𝑑, 𝑒, 𝑉𝑤 , 𝑉𝑒 , 𝐾𝑜𝑤𝑛𝑒𝑟 , 𝑆0 )).                           (2)
+
+
+
+
+                                                    3
+The test implementation uses deterministic Ed25519 keys only for reproducible fixtures; those
+secrets must never be reused as real keys. A client that accepts arbitrary untrusted genesis docu-
+ments has no trust anchor and cannot infer legitimate authority by verifying signatures on attacker-
+chosen keys. The protocol binds separate signer messages to the network, role, epoch, height, and
+wave digest, preventing straightforward cross-axis, cross-height, cross-network or cross-payload
+replay.
+Fault model. Let 𝑓𝑤 and 𝑓𝑒 be the maximum Byzantine or key-compromised validators per warp
+and weft roster, respectively. At least one axis must maintain its bound for same-height fork free-
+dom; both axes must furnish their quorum for any given commit. The signatures of uncompromised
+participants are assumed unforgeable and their vote records not rolled back. The adversary may
+delay, omit, reorder or partition messages indefinitely, equivocate with compromised keys, corrupt
+the proposer, submit conflicts and attempt to replay signed material. No synchronous message-
+delay bound is assumed for safety. Network progress and guaranteed leader replacement are
+not solved.
+Define fault tolerance and the chosen quorum as:
+
+                                      𝑛𝑎 − 1
+                            𝑓𝑎 = ⌊           ⌋,        𝑞𝑎 = 𝑛 𝑎 − 𝑓 𝑎 ,      𝑎 ∈ {𝑤, 𝑒}.               (3)
+                                        3
+For 𝑛𝑎 = 10 this gives 𝑓𝑎 = 3 and 𝑞𝑎 = 7; one of ten validators can be offline or decline to
+sign without preventing a seven-vote quorum, and up to three can be unresponsive in a favorable
+all-honest-proposal execution. The word favorable matters: a malicious proposer can split honest
+signers between candidates, leaving neither with enough votes.
+The rosters may overlap. Different key names do not establish different human controllers, employ-
+ers, cloud providers or failure domains. Under complete role/key overlap, the asserted statistical
+independence of orthogonal committees is absent. Under adaptive corruption, the fixed-population
+random-sampling probabilities below do not apply.
+
+
+2.2 2. Resource threads, intentions, and waves
+Let 𝑅 be the fixed finite set of identifiable resources (abstract threads). Their state is:
+
+
+       𝑆𝑡 ∶ 𝑅 → 𝐾𝑜𝑤𝑛𝑒𝑟 × ℕ × {0, 1}, 𝑆𝑡 (𝑟) = (owner𝑡 (𝑟), version𝑡 (𝑟), recipientPolicy(𝑟)).          (4)
+
+No monetary value, minting, fee accounting, negative balance, fungible split, Byzantine execution
+environment or smart-contract call is modeled. The proof establishes ownership/version integrity
+for these exact objects only, not conservation of an arbitrary cryptocurrency balance.
+An intent 𝑥 has a unique request ID, network ID, expiry height, and a nonempty sorted list of trans-
+fers:
+
+
+          𝑥 = (𝑑, requestID, ℎ𝑒𝑥𝑝𝑖𝑟𝑦 , [(𝑟𝑖 , 𝑜𝑖 , 𝑜𝑖′ , 𝜈𝑖 )]𝑘𝑖=1 ),     ℎ𝑥 = 𝐻(INTENT ∥ canon(𝑥)).   (5)
+
+For every operation, 𝑜𝑖 must equal the current owner and 𝜈𝑖 the current version. Define the touched
+resource set 𝑅(𝑥) = {𝑟𝑖 } and the required signer set:
+
+                                                            {𝑜′ } if recipientPolicy(𝑟) = 1,
+                  𝐴(𝑥, 𝑆) =          ⋃           ({𝑜} ∪ {                                    ).        (6)
+                                                            ∅     otherwise.
+                                 (𝑟,𝑜,𝑜′ ,𝜈)∈𝑥
+
+
+For each 𝑎 ∈ 𝐴(𝑥, 𝑆), the program requires a valid actor-bound Ed25519 signature:
+
+
+                                 Verify𝐾 (𝜎𝑎,𝑥 , canon(OWNER, 𝑑, 𝑎, ℎ𝑥 )) = 1.                         (7)
+                                           𝑎
+
+
+
+                                                             4
+An unaffected resource owner has no authorization obligation. An ordinary recipient need not au-
+thorize receiving a resource unless trusted per-resource policy requires it. This is a policy choice,
+not a theorem about what people must consent to in legal or social life. A contract accepting liabili-
+ties would ordinarily demand stronger multi-party consent than this default.
+A wave 𝑊 is a sorted, nonempty set of intents with pairwise disjoint touched resources:
+
+
+
+    𝑊 = (𝑑, 𝑒, ℎ, 𝑝, [𝑥1 , … , 𝑥𝑚 ]), 𝑅(𝑥𝑖 ) ∩ 𝑅(𝑥𝑗 ) = ∅ (𝑖 ≠ 𝑗), ℎ𝑊 = 𝐻(WAVE ∥ canon(𝑊 )).       (8)
+
+
+Its height is ℎ, and its parent 𝑝 is the previous committed wave digest (or trusted genesis hash at
+height 1). The sorting rule is canonical SHA-256 digest order; batch membership, resource IDs
+and parent are all included in ℎ𝑊 . No certificate can silently replace an element’s payload while
+retaining its certified digest without breaking collision resistance or signature checks.
+A validator vote has a role-specific signature:
+
+
+                        𝜎𝑣,𝑎,𝑊 = Sign𝑣 (canon(COMMIT_VOTE, 𝑑, 𝑎, 𝑒, ℎ, ℎ𝑊 )) .                     (9)
+
+A quorum certificate for axis 𝑎 consists of distinct, valid, role-correct roster signatures on exactly
+the same ℎ𝑊 . Let 𝑄𝐶𝑎 (𝑊 ) assert that at least 𝑞𝑎 valid votes exist. Finality in the restricted
+verifier is:
+
+
+ Commit(𝑊 ∣ 𝐶<ℎ ) ⟺ ValidPrefix(𝐶<ℎ ) ∧ ValidTransition(𝑊 , 𝑆ℎ−1 ) ∧ 𝑄𝐶𝑤 (𝑊 ) ∧ 𝑄𝐶𝑒 (𝑊 ).
+                                                                                      (10)
+Either 𝑄𝐶𝑤 or 𝑄𝐶𝑒 alone is insufficient. A partially signed wave may be retained in a mempool, but
+it does not mutate the committed state; later receipt of the missing votes can complete that same
+hash if its parent remains the current head. If the parent has already changed, the old partial
+certificate is stale, and its clients must re-propose a different wave under fresh votes.
+
+
+3    II. Safety proofs and minimality
+3.1 Theorem T1 — quorum intersection
+For any 𝐴, 𝐵 ⊆ 𝑉 with |𝐴|, |𝐵| ≥ 𝑞 and |𝑉 | = 𝑛,
+
+
+                              |𝐴 ∩ 𝐵| = |𝐴| + |𝐵| − |𝐴 ∪ 𝐵| ≥ 2𝑞 − 𝑛.                            (11)
+
+Proof. The union lies within an 𝑛-element universe, so |𝐴 ∪ 𝐵| ≤ 𝑛. The lower bound is exact:
+choose quorums with smallest permitted overlap when 2𝑞 ≥ 𝑛, otherwise disjoint subsets. □
+A static-epoch axis remains fork-free if the intersection contains at least one uncompromised signer:
+
+
+                                2𝑞 − 𝑛 ≥ 𝑓 + 1     ⟺     2𝑞 − 𝑛 > 𝑓.                             (12)
+
+Proof. Two contradictory certified wave hashes at the same (𝑑, 𝑒, ℎ, 𝑎) would require both quorum
+signatory sets to exist. Their intersection has size at least 2𝑞 − 𝑛; if more than 𝑓 members overlap,
+at least one cannot be compromised. But an honest signer has durably recorded the single hash
+for that height and axis; it could not have signed both. Contradiction. □
+The comparison is stronger than a naive threshold count: labels outside the committee, duplicate
+aliases pointing to one key, or signatures recycled from another role do not increase the valid
+cardinality. The old V2 sketch did not check these facts; the V3 verifier does.
+
+
+
+                                                   5
+3.2 Theorem T2 — safety–availability feasibility and the one-third bound-
+    ary
+To prevent two certified values with up to 𝑓 equivocators, require (12). To collect 𝑞 votes even if 𝑓
+participants withhold while all other members agree, require:
+
+                                              𝑞 ≤ 𝑛 − 𝑓.                                            (13)
+
+There exists an integer 𝑞 satisfying both if and only if:
+
+                                 𝑛+𝑓
+                             ⌊       ⌋+1≤𝑛−𝑓           ⟺      𝑛 ≥ 3𝑓 + 1.                           (14)
+                                  2
+Proof. The strict inequality 𝑞 > (𝑛 + 𝑓)/2 sets the least admissible integer quorum, while with-
+holding bounds the greatest quorum. Rearranging the real inequalities gives 𝑛 > 3𝑓 , equivalent to
+integer 𝑛 ≥ 3𝑓 + 1. For the tightest committee 𝑛 = 3𝑓 + 1, the only solution is 𝑞 = 2𝑓 + 1. For
+larger 𝑛 an interval can exist; V3 chooses 𝑞 = 𝑛 − 𝑓 , a conservative but sometimes unnecessarily
+large threshold. □
+Example: (𝑛, 𝑓, 𝑞) = (10, 3, 7) has minimum overlap 2(7) − 10 = 4, of which at least one remains
+honest if at most three are Byzantine. Neither a six-vote majority nor an invented seven-signature
+set proves this property without authenticated voter identity and a no-double-sign rule.
+
+
+3.3 Theorem T3 — orthogonal two-axis fork safety
+Claim. For a fixed epoch and ledger height, two different waves cannot both have valid dual-axis
+certificates if at least one axis satisfies (12), its signing discipline is maintained, and signatures
+cannot be forged.
+Proof. Suppose contradictory 𝑊 and 𝑊 ′ both satisfy (10). Each has a valid certificate on every
+required axis, including the fault-bounded axis 𝑎. But T1–T2 forbid two different 𝑄𝐶𝑎 for the same
+slot. Therefore such a pair of dual certificates cannot exist. □
+This is an AND gate for making progress and a potential OR barrier for preventing conflicting
+certificates: both certificates are needed for progress, while one secure axis suffices to block forks.
+It is a straightforward composition of standard authenticated quorum safety, not proof that orthog-
+onality has produced a new consensus primitive or a performance advantage.
+The assumption is sharp. With 𝑛 = 4, 𝑞 = 3, the two quorums {0, 1, 2} and {0, 1, 3} intersect in two
+members. If only validator 0 is malicious, no fork is possible. If validators 0 and 1 are malicious, they
+can sign both candidates while honest validator 2 signs one and honest validator 3 the other. The
+supplied negative test constructs and verifies both contradictory dual-axis certificates when
+each axis has two compromised keys (exceeding 𝑓 = 1). The proof does not claim safety beyond its
+fault bound.
+
+
+3.4 Theorem T4 — authority and resource invariants
+Assume uncompromised owner signing keys, a trusted genesis, valid signatures and an honest veri-
+fier that checks every state transition. For each resource 𝑟 transferred in a valid wave, the current
+owner’s actor-bound signature appears in an intent that names its current version and recipient. If
+resource policy demands it, the recipient’s signature also appears.
+Define the invariant:
+
+
+           ℐ(𝑆) ∶   ∀𝑟 ∈ 𝑅 ∶ owner(𝑟) ∈ 𝐾𝑜𝑤𝑛𝑒𝑟 , version(𝑟) ∈ ℕ, #{owner(𝑟)} = 1.                   (15)
+
+A successful transfer changes state by:
+
+
+                                                   6
+                               (to(𝑟), versionℎ−1 (𝑟) + 1, policy(𝑟)) 𝑟 ∈ ⋃𝑥∈𝑊 𝑅(𝑥),
+                  𝑆ℎ (𝑟) = {                                                                        (16)
+                               𝑆ℎ−1 (𝑟)                               otherwise.
+
+Induction. The trusted genesis satisfies (15). Every transfer in a valid wave checks the old owner
+and version, the new owner’s membership, the owner’s authorization, and uniqueness of the re-
+source in the batch. The transition updates each touched resource exactly once, preserving the
+resource ID set and owner uniqueness; unaffected resources remain unchanged. Thus ℐ(𝑆ℎ−1 ) ⇒
+ℐ(𝑆ℎ ), with no minting or burning. If an approval, certificate or parent is invalid, the verifier raises
+without returning a modified committed state. □
+The limit. These rules cover named-resource ownership, not economic balances, contract lia-
+bilities, physical theft, human coercion, privacy or disputed real-world authority. A compromised
+owner key or wrong genesis may authorize actions that a legal authority would reject. The theorem
+does not transfer legal rights.
+
+
+3.5 Theorem T5 — all-or-none wave atomicity and disjoint commutativity
+The verifier first checks all intents, every resource version, all required owner approvals, duplicate
+request IDs, both QCs and the parent certificate chain, then constructs a new state. Let 𝑇𝑥 denote
+the deterministic update of one valid intent 𝑥. If 𝑅(𝑥𝑖 ) ∩ 𝑅(𝑥𝑗 ) = ∅ and both are valid against the
+same prestate, then
+
+
+                                      𝑇𝑥𝑖 (𝑇𝑥𝑗 (𝑆)) = 𝑇𝑥𝑗 (𝑇𝑥𝑖 (𝑆)).                                (17)
+
+Proof. The updates and precondition checks read/write disjoint resource coordinates, so both orders
+produce the identical owner and version at every coordinate. The resulting state is independent of
+internal execution order. The wave-level certificate signs the canonical sorted set of intents, not
+the executor’s scheduling. This is deterministic parallel execution eligibility, not evidence that
+network consensus was parallelized. □
+The reference treats any two transfers of the same resource in one wave as a conflict, even if they
+would work sequentially. Such transfers belong in different certified heights with updated ver-
+sions. It disallows partial commitment of a batch, including a batch with one legitimate and one
+illegitimate element.
+
+
+3.6 Theorem T6 — prefix agreement, static epoch
+Let 𝐶1 , … , 𝐶ℎ be accepted certificates. The verifier requires 𝐶𝑖 to link to the digest of 𝐶𝑖−1 ’s wave
+(or genesis at 𝑖 = 1). Suppose two valid certified chains first disagree at position 𝑗. Their shared
+prefix is equal through 𝑗 − 1, so at 𝑗 both propose different wave digests for the same network,
+epoch, height and parent. T3 forbids both certificates. Hence two valid chains may differ only by
+one being a prefix of the other:
+
+
+                          Valid(𝐶), Valid(𝐶 ′ )   ⟹      𝐶 ⪯ 𝐶 ′ ∨ 𝐶 ′ ⪯ 𝐶.                         (18)
+
+This is a conditional finality theorem for one static roster and one trusted genesis, not a guarantee
+that a message is delivered to every node, that dynamic membership is safe, or that a malicious
+majority cannot generate conflicting valid certificates.
+
+
+3.7 Theorem T7 — cryptographic fork accountability
+Suppose a corrupted environment yields two otherwise individually valid, contradictory same-slot
+certificates. In each axis, their certificate signer sets overlap in at least 2𝑞𝑎 − 𝑛𝑎 members by (11).
+Every signer in that overlap signed both digest messages under the same key and slot. Thus the
+pair of certified vote records constitutes verifiable evidence of at least:
+
+
+                                                    7
+                     𝐸𝑎 ≥ 2𝑞𝑎 − 𝑛𝑎 ≥ 𝑓𝑎 + 1 if 𝑞𝑎 = 𝑛𝑎 − 𝑓𝑎 , 𝑛𝑎 ≥ 3𝑓𝑎 + 1.                    (19)
+
+equivocation_evidence() validates both certificates against the same prefix, computes both inter-
+sections, and returns the two signed votes for each implicated key. An experiment with four mem-
+bers per axis and two corrupted signers produces two contradictory valid dual certificates and
+two cryptographic double-votes on each axis. This is a counterexample to unbounded safety
+and a demonstration of traceability.
+A signature proves possession/use of a key, not necessarily personal culpability. A legal or
+governance sanction requires key custody records, identity and an agreed process. Nor does ac-
+countability automatically restore safety after a fork.
+
+
+4   III. Liveness is independent of safety
+4.1 Proposition T8 — no all-weather progress guarantee
+Take one axis with 𝑛 = 4, 𝑞 = 3, and one Byzantine proposer. It sends proposed value 𝐴 to honest
+validators 1 and 2, proposed value 𝐵 to honest validator 3, and withholds its own vote. The signers
+obey the rule not to vote twice, yet 𝐴 has only two votes and 𝐵 one; neither reaches 𝑞 . No compo-
+nent in this reference rotates the proposer, collects safe view-change evidence, or reopens a vote.
+An indefinitely delayed axis, an invalid owner proof, or a critical offline owner similarly prevents
+commitment.
+
+
+                 Safety⟹̸ Liveness;     𝑄𝐶𝑤 ∧ 𝑄𝐶𝑒 can remain false indefinitely.               (20)
+
+A conditional opportunity for progress exists if all honest members of both axes possess the same
+valid prefix, receive the same valid wave, are able to sign it, and the proposal collector receives
+at least 𝑞𝑎 signatures from each axis. In the worst case 𝑓𝑎 members decline, so if 𝑞𝑎 ≤ 𝑛𝑎 − 𝑓𝑎 ,
+a quorum could form. That conditional statement is much weaker than eventual termination of a
+distributed consensus protocol.
+The FLP impossibility theorem rules out guaranteed deterministic termination in the fully asyn-
+chronous consensus model even with one crash failure. Designs such as Dwork–Lynch–Stockmeyer
+partial-synchrony protocols, PBFT/Tendermint locking and view-change, and HotStuff’s multi-phase
+QC discipline restore progress under additional network and leader assumptions. V3 implements
+none of those. If production liveness is required, use a separately proved/existing consensus core
+and treat the woven two-axis policy as an execution/endorsement layer. [R1–R4]
+Practical answer to “every thread must accept?” Unanimity is normally counterproductive:
+with 𝑞 = 𝑛, one offline or malicious participant can veto all progress. Ordinary validators instead
+need only a BFT quorum. A touched owner may retain a deliberate veto because authorization
+and consent are distinct from consensus. A resource that legally requires multiple affected parties’
+approval should encode that policy explicitly, not silently borrow BFT votes as consent.
+
+
+5   IV. Exact orthogonal committee-risk mathematics
+5.1 Theorem T9 — fixed-adversary random disjoint committees
+Assume a population of 𝑁 eligible distinct operators, exactly 𝐵 of whom are Byzantine, identified
+before randomly sampling two disjoint ordered committees of sizes 𝑛𝑤 and 𝑛𝑒 . Let 𝑋𝑤 and 𝑋𝑒
+denote Byzantine counts in each; 𝑛𝑤 + 𝑛𝑒 ≤ 𝑁 . Their joint probability is:
+
+
+                                             (𝐵   𝑁−𝐵    𝐵−𝑥 𝑁−𝐵−(𝑛𝑤 −𝑥)
+                                              𝑥 )(𝑛 −𝑥) ( 𝑦 )(  𝑛 −𝑦    )
+                      Pr[𝑋𝑤 = 𝑥, 𝑋𝑒 = 𝑦] =           𝑤                𝑒
+                                                                            .                  (21)
+                                                (𝑛𝑁 )         (𝑁−𝑛
+                                                                𝑛
+                                                                   𝑤
+                                                                     )
+                                                     𝑤            𝑒
+
+
+
+                                                 8
+Define a committee outside its sufficient fault bound as 𝑈𝑎 = {𝑋𝑎 > 𝑓𝑎 }. This is a failure-of-
+guarantee event, not evidence a real fork happened. The two-axis fork-capability upper event and
+worst-case absence-of-two-quorums event are:
+
+                                            𝑛𝑤      𝑛𝑒
+                         Pr[𝑈𝑤 ∩ 𝑈𝑒 ] =    ∑        ∑ Pr[𝑋𝑤 = 𝑥, 𝑋𝑒 = 𝑦],                         (22)
+                                          𝑥=𝑓𝑤 +1 𝑦=𝑓𝑒 +1
+
+
+        Pr[𝑈𝑤 ∪ 𝑈𝑒 ] = Pr[𝑈𝑤 ] + Pr[𝑈𝑒 ] − Pr[𝑈𝑤 ∩ 𝑈𝑒 ],      Pr[𝑈𝑤 ∩ 𝑈𝑒 ] = 1 − Pr[𝑈𝑤 ∪ 𝑈𝑒 ].    (23)
+
+Proof. Equation (21) is the product of sequential hypergeometric draws without replacement. Equa-
+tions (22)–(23) are finite event sums and inclusion–exclusion. Implemented with Python exact ra-
+tional arithmetic, not a Monte Carlo approximation, and checked to sum to one. □
+The model says both committees over their tolerance makes a fork possible, not certain. It says
+either committee over tolerance allows an adversary who withholds all compromised votes to pre-
+vent assembling both certificates, not that every execution will stall. If an adversary compromises
+validators after committee disclosure, if operators share security boundaries, or if rosters overlap,
+these exact sampling probabilities no longer apply.
+
+Population model,
+both axes 𝑛 = 10,          Single roster outside         Both disjoint rosters    At least one disjoint
+𝑓 =3                                      bound                outside bound     roster outside bound
+𝑁 = 30, 𝐵 = 8                             23.015%                    0.753%                  45.277%
+𝑁 = 100, 𝐵 = 25                           21.462%                    3.552%                  39.371%
+𝑁 = 50, 𝐵 = 15                            34.059%                    7.955%                  60.163%
+
+
+For identical rosters, 𝑈𝑤 = 𝑈𝑒 and
+
+
+                               Pr[𝑈𝑤 ∩ 𝑈𝑒 ] = Pr[𝑈𝑤 ] = Pr[𝑈𝑤 ∪ 𝑈𝑒 ],                             (24)
+
+so simply naming two axes adds no independence. Distinct digital keys controlled by the same
+entity may also have fully correlated corruption; this cannot be detected from cryptographic keys
+alone.
+
+5.1.1   The decision trade-off
+The second axis is attractive when resisting a fork has higher value than maximizing availability,
+the committees are genuinely diversified, and the honest progress assumptions can be met. A one-
+axis quorum suffices for ordinary BFT consensus safety; a two-axis requirement is an additional
+governance endorsement, not a free upgrade. A single silent/partitioned axis is sufficient to stop
+both-axis progress. Under any model, quantify risk and expected availability instead of optimizing
+one without the other.
+
+
+6   V. Resolution, concurrency, and information mathematics
+6.1 1. The ledger has three resolutions
+Identity resolution: every move has a SHA-256 digest over canonical fields (network, request ID,
+resource IDs, versions, recipient and expiry), so replacing content changes the commitment with
+overwhelming cryptographic certainty under collision resistance.
+Decision resolution: every certified wave height resolves all its included intents as a unit; an
+uncertified or one-axis-endorsed wave is not final. There is no commitment for a missing thread. A
+client verifies the entire prefix before accepting a result.
+
+
+                                                    9
+Figure 1: Exact fixed-adversary dual-axis risk model. The orange curve is the event where either
+axis exceeds its permitted Byzantine count; the blue curve is the event where both do. Neither is
+an observed fork or throughput measurement.
+
+
+Semantic resolution: for each resource, owner and version, the deterministic state transition
+is defined exactly. Independent resource updates may be evaluated in parallel within one wave.
+Conflicting updates must be separated into later certified heights. The user can choose granularity
+(one transaction per wave or many disjoint intents) without changing the safety mathematics.
+An independent batch can contain at most a set of mutually nonadjacent vertices in its conflict
+graph 𝐺𝑐 , where vertex 𝑖 is an intent and edge (𝑖, 𝑗) exists if 𝑅(𝑥𝑖 ) ∩ 𝑅(𝑥𝑗 ) ≠ ∅. Thus the maximum
+conflict-free parallelism is bounded by its independence number:
+
+
+                   |𝑊 | ≤ 𝛼(𝐺𝑐 ),     𝑇𝑥𝑖 ∘ 𝑇𝑥𝑗 = 𝑇𝑥𝑗 ∘ 𝑇𝑥𝑖 for 𝑅(𝑥𝑖 ) ∩ 𝑅(𝑥𝑗 ) = ∅.               (25)
+
+The accompanying SHA-256-deterministic greedy scheduler creates conflict-free lanes and was
+tested on 500 random cases. It is not an optimum coloring algorithm, a fairness protocol, a Byzan-
+tine mempool or a guarantee of throughput. With 𝑘 local execution workers and a serial fraction 𝑠,
+Amdahl’s theoretical ceiling remains:
+
+                                                          1
+                                    Speedup(𝑘) ≤                  .                                (26)
+                                                    𝑠 + (1 − 𝑠)/𝑘
+The earlier 7.94× figure has not been established under a comparable adversarial deployment,
+and no such numerical improvement is claimed here. Two complete signature quorums may even
+increase certificate bytes, cross-axis communication and tail latency. Nor is a 256-bit hash an en-
+cryption layer; storing personally identifiable text in a public ledger would reveal it.
+
+
+6.2 2. Mutual information is not automatically submodular (T11)
+For a set of information sources 𝑆 , one possible objective is 𝐹 (𝑆) = 𝐼(𝑋𝑆 ; 𝑌 ), where 𝐼 is mutual in-
+formation with a target 𝑌 . Without further conditions 𝐹 is not submodular. Let fair independent
+
+
+                                                  10
+bits 𝑋1 , 𝑋2 form 𝑌 = 𝑋1 ⊕ 𝑋2 :
+
+
+                          𝐼(𝑋1 ; 𝑌 ) = 𝐼(𝑋2 ; 𝑌 ) = 0, 𝐼((𝑋1 , 𝑋2 ); 𝑌 ) = 1 bit,                        (27)
+
+
+                                  𝐼(𝑋2 ; 𝑌 ∣ 𝑋1 ) = 1 > 𝐼(𝑋2 ; 𝑌 ) = 0.                                  (28)
+
+This violates the submodular diminishing-returns inequality 𝐹 (𝐴∪{𝑖})−𝐹 (𝐴) ≥ 𝐹 (𝐵∪{𝑖})−𝐹 (𝐵)
+for 𝐴 ⊆ 𝐵 . The previously mentioned (1 − 1/𝑒) greedy-set-selection guarantee cannot simply
+be imported when choosing validators, thread coverage, or proof witnesses. The bundled finite-
+distribution program computes exactly (27)–(28).
+A sufficient condition for 𝑆 ↦ 𝐼(𝑋𝑆 ; 𝑌 ) to be submodular is that observed signals 𝑋𝑖 are condi-
+tionally independent given 𝑌 , because:
+
+
+                              𝐼(𝑋𝑖 ; 𝑌 ∣ 𝑋𝐴 ) = 𝐻(𝑋𝑖 ∣ 𝑋𝐴 ) − 𝐻(𝑋𝑖 ∣ 𝑌 ),                                (29)
+
+and the first entropy term cannot increase when conditioning on a larger set 𝐴. Since all condi-
+tional mutual informations are nonnegative, the objective is also monotone under this assumption.
+A three-noisy-signal synthetic example validates its finite numerical inequalities. Real validators’
+signatures, common governance and coordinated attacks do not necessarily satisfy conditional
+independence, so the sufficient theorem is not a free license to use greedy committee selection.
+
+
+7   VI. What was attacked: three or more adversarial loops per
+    affirmative property
+The full ledger, ADVERSARIAL_PROOF_MATRIX.csv, records the attempt, inputs, expected invariant,
+observed result, decision and source test. Examples:
+
+Affirmative proposition             Antagonistic checks                   Disposition
+Authentic quorum                    Foreign IDs; forged Ed25519           All resisted by verification
+                                    signature; copied warp vote to
+                                    weft; duplicate IDs; repeated
+                                    keys
+One-slot safety under 𝑓             Exhaustive quorum pairs at            Conditional proof survives,
+                                    𝑛 = 4, 7, 10; Byzantine 𝑓 + 1         out-of-bound fork constructed
+                                    fork; lower-quorum witness
+Authorization                       Missing owner; wrong key;             All unauthorized moves
+                                    changed recipient; stale              rejected
+                                    resource version; two owners;
+                                    recipient-required policy
+Atomic wave                         Same resource twice; missing          All-or-none state preserved
+                                    one QC; partial-to-full
+                                    recovery; malformed parent
+Persistence                         Same-slot re-request;                 Stable-storage assumption
+                                    concurrent conflicting votes;         critical: rollback allows
+                                    crash-restart; deleted vote           double-sign
+                                    record
+Two-axis security trade-off         Disjoint exact sampling;              Model-conditional
+                                    identical-roster comparison;          improvement in fork-barrier,
+                                    joint probability normalization;      worsened availability
+                                    adaptive threat objection
+
+
+
+
+                                                    11
+Affirmative proposition            Antagonistic checks                  Disposition
+Concurrency                        500 random schedules; all            Grouping correct, no
+                                   disjoint; all conflicting; missing   throughput guarantee
+                                   permission despite scheduling
+Inclusion/liveness                 Silent axis; split proposer          Liveness not solved
+                                   votes; owner veto; no
+                                   view-change
+Privacy and legal authority        Plaintext chain; key                 Not solved
+                                   compromise; no jurisdiction or
+                                   operator identity model
+
+
+The pytest suite includes a malicious 𝑓 + 1 fork with two valid conflicting dual certificates,
+verifies the associated signer equivocation evidence, and deliberately deletes a persisted vote row
+to show the consequence of violating the durable-signing assumption. Passing a negative test
+means it correctly exposes a failure or rejects an invalid input; it does not mean an unsafe
+condition is secure. Counts appear in machine-readable test output. It has not been submitted to
+external audit, model-checked in TLA+/Ivy/Apalache, or run under real network transport, packet
+loss, side-channel conditions or persistent key theft.
+
+
+8     VII. Engineering interface, hard boundaries, and migration
+The original V2 type Element(id,payload,warp_coord,weft_coord,warp_sigs:Set[int],weft_sigs:Set[int])
+does not contain cryptographic signatures. Those sets are untrusted claims. They cannot be
+automatically turned into a verified V3 certificate. The src/ reference module supplies:
+    • Immutable Transfer, Intent, OwnerApproval, Wave, Vote, Certificate, Resource models; hashes
+      bind canonical fields.
+    • Genesis: pinned owner keys, unique signer keys within each axis, committee sizes and per-
+      axis threshold. Only epoch 0 is implemented. It records cross-axis identical public-key
+      overlap, not operator independence.
+    • approve_intent(): actor-bound real Ed25519 owner signature, for current owners and recipi-
+      ents where required by the resource policy.
+    • HonestSigner.vote(): checks the complete certified prefix and the proposed transition, then
+      records one vote per slot in a SQLite BEGIN IMMEDIATE transaction with synchronous=FULL be-
+      fore returning the signed vote. A fully deleted/rolled-back database defeats the no-double-sign
+      assumption. There is no hardware security module or production key management.
+    • make_cert(), check_certificate(), and verify_chain(): verify two axis quorums and linked
+      prior commitments before state is accepted. Their authority is bounded by pinned genesis.
+    • equivocation_evidence(): validates conflicting same-slot certificates and returns paired
+      signed votes for overlap identities.
+    • wave_scheduler.first_fit_lanes(): deterministic conflict-free candidate partitioning, not a
+      fair mempool.
+    • math_analysis.disjoint_risk(): exact fixed-𝐵 hypergeometric math; requires actual disjoint
+      operators and static adversary assignment.
+Missing production modules: authenticated transaction dissemination and data availability,
+Byzantine reliable broadcast, timer/pacemaker, fair leader/view-change, quorum-certificate re-
+covery after stalled votes, static-to-dynamic epoch transitions and joint roster overlap, byzantine
+cross-shard atomic commit, cryptographic key custody, slashing/identity/legal governance, au-
+thenticated snapshots and storage recovery, quota/resource pricing, denial-of-service defense,
+censorship/fairness auditing, recipient legal contract policy, formal machine-checked refinement,
+and an independent security review. The local code verifier is a reference checkpoint, not a
+network protocol.
+Adaption rule: fail closed. Never auto-promote a V2 integer set to a signature, never use a canon-
+ical Chapter 15 checksum as a network trust root, and never claim a speedup from the 50/50 or
+
+
+                                                  12
+164/37 toy examples. Preserve those legacy samples as demonstrations of the old local state ma-
+chine. The new source can be separately tested and used as a specification for a genuine consensus
+core, not as a replacement for the WCA manuscript or its frozen evidence register.
+
+
+9     VIII. Recommended research architecture and next gates
+A. Strongest conservative design: reuse an existing, separately proved and stress-tested or-
+dering/availability protocol (e.g., HotStuff/Tendermint or an authenticated availability DAG plus
+a proven ordering core). Add a woven application policy that verifies independently issued re-
+source/owner signatures and optional second committee endorsement. This avoids re-inventing a
+view-change and promotes a realistic safety/liveness review. [R3–R5]
+B. Experimental two-axis design: investigate whether independent stakeholder committees pro-
+vide meaningful additional accountability or legal legitimacy, and whether their extra endorsement
+costs are justified. Track committee operator independence, quorum overlaps, adversary adaptiv-
+ity, denial of service, latency percentiles, certificate bytes and survivor availability. Do not optimize
+only fork probability. Use actual collision-free and signature-bound serialized bytes, not integer
+labels. Freeze tests and threat model before any benchmark.
+C. Genuine new woven consensus: would require a formally specified and implemented network
+state machine with view changes, dynamically changing axes and atomic cross-thread execution.
+Provide TLA+/Apalache or equivalent verified invariant, simulation under Byzantine scheduling,
+zero-shared-memory multi-process deployment, standardized benchmarks against matching n,f, sig-
+nature suites, topology and network, repeated seeds and independent review. No such theorem
+or deployment is claimed here.
+Go / no-go: Go for a conditional certificate/policy research component and further formalization.
+No-go for deploying V3 as an independent BFT consensus engine or representing it as a more
+secure/faster blockchain than existing protocols. The general mathematical resolution is already
+established: no universal assent, no commit from a partial certificate, no reliable progress without
+an independent liveness mechanism, and no safety claim without the actual authorization, quorum-
+intersection and durable signer assumptions.
+
+
+10      IX. References and provenance
+Supplied materials [S]:
+    • [S1] Interlude_IV_Woven_Whitepaper.tar(3).gz: historical essay, woven_ledger.py, 164 ac-
+      cepted/37 rejected local simulation. Verified artifact hash in results/SOURCE_INTEGRITY.json.
+    • [S2] Interlude_IV_Woven_Final.tar(3).gz: short Interlude IV, woven_ledger_v2.py, 50/50 lo-
+      cal demonstration. Hash recorded separately.
+    • [S3] Interlude_IV_Woven_with_Adversarial.tar(4).gz: longer literary interlude, same V2
+      code, eight omission/recovery toy cases. Hash recorded separately.
+    • [S4] WCA_R23_INTERLUDE_HANDOFF_AUDIT_2026-11-12.zip: seven independent original regres-
+      sions, two conditions satisfied, five original integrity requirements failed. All original files
+      retained unchanged in originals/.
+Outside technical sources [R] (not evidence that WovenSafe V3 is production ready):
+    • [R1] M. J. Fischer, N. A. Lynch, M. S. Paterson (1985), Impossibility of Distributed Consensus
+      with One Faulty Process, JACM 32(2), 374–382. https://doi.org/10.1145/3149.214121
+    • [R2] C. Dwork, N. Lynch, L. Stockmeyer (1988), Consensus in the Presence of Partial Synchrony,
+      JACM 35(2), 288–323. https://groups.csail.mit.edu/tds/papers/Lynch/jacm88.pdf
+    • [R3] M. Yin et al. (2019), HotStuff: BFT Consensus with Linearity and Responsiveness, PODC;
+      original specification and framework. https://arxiv.org/abs/1805.06906
+    • [R4] Tendermint, published consensus state machine and proofs, including locking, round
+      changes and light-client/fork accountability. https://github.com/tendermint/tendermint/blob/main/spec/con
+
+
+
+                                                   13
+  • [R5] G. Danezis et al. (2022), Narwhal and Tusk: A DAG-based Mempool and Efficient BFT
+    Consensus, EuroSys. https://doi.org/10.1145/3492321.3519594
+  • [R6] I. Keidar, E. Kokoris-Kogias, O. Naor, A. Spiegelman, All You Need Is DAG / DAG-Rider.
+    https://arxiv.org/abs/2102.08325
+  • [R7] S. Josefsson and I. Liusvaara (2017), RFC 8032, Edwards-Curve Digital Signature Algo-
+    rithm (EdDSA). https://www.rfc-editor.org/rfc/rfc8032.html
+  • [R8] RFC 6962, append-only Merkle-log consistency/inclusion proofs.             https://www.rfc-
+    editor.org/rfc/rfc6962.html
+  • [R9] Z. Du et al. (2024), Cross shard leader accountability protocol based on two phase atomic
+    commit, Scientific Reports 14:14953. https://www.nature.com/articles/s41598-024-64945-1
+No verbatim copyrighted paper sections are reproduced. All mathematics beyond the published
+standard facts is derived here from the declared model, with reproducible combinatorics and adver-
+sarial tests rather than a claim of novel consensus.
+
+
+
+
+                                                14
+

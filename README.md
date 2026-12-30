@@ -1,6 +1,7 @@
 # The Woven Ledger
 
-**Private archive. Not released.**
+> **UNDER CONSTRUCTION — ACTIVE DEVELOPMENT**
+> This repository is unfinished and actively under construction. Functioning modules are included and are still being wired together, verified, and integrated into the full architecture. APIs, module boundaries, and build targets remain subject to change.
 
 **Author:** Joshua Endsley Klein (ORCID 0009-0005-3361-6930)
 
@@ -41,15 +42,21 @@ Read the `.md` and `.txt` papers in any text editor. `text_extracts/` holds plai
 
 The PDF originals and the reference package zip are binary files, so they are not stored in this repository. They are kept with the Zenodo deposit files, and their SHA-256 values are in the proof table.
 
-## License
+## License & Commercial Pricing (Tier B)
 
-Free for research and non-commercial use, with attribution (`CC-BY-NC-SA-4.0` for text and media, `PolyForm-Noncommercial-1.0.0` for code). See `LICENSE.md` (Master IP and Unified License Policy, v2) and `COMMERCIAL-LICENSE.md`.
+- **Non-Commercial Research & Personal Use:** Free ($0) with attribution under `PolyForm-Noncommercial-1.0.0` (code) and `CC-BY-NC-SA-4.0` (text/media). See `LICENSE.md`.
+- **Commercial License (Tier B):**
+  - **Commercial:** $15,000 USD
+  - **Enterprise:** $45,000 USD
+  - **OEM Floor:** $80,000 USD
+  - **Flat Annual Maintenance:** $8,000 USD / year (Commercial) / $20,000 USD / year (Enterprise)
+  - **Gross-% Royalties:** None (0%)
+  - **Discounting:** None — **Hard No-Discounting Clause** applies.
 
-## Commercial license
+All commercial licenses are payable to **Triple Dog Dare LLC (EIN 41-4980815) DBA Thunk** via PayPal (`thunk23@gmail.com`) or commercial invoice. See `COMMERCIAL-LICENSE.md` for full terms.
 
-Any commercial use needs a paid commercial license from Joshua Endsley Klein (ORCID 0009-0005-3361-6930). Businesses under $1,000,000 yearly revenue pay $5,000 a year plus 3% of revenue derived from the work. Larger companies pay $15,000 a year plus 5%. The yearly fee is paid through the PayPal links in `COMMERCIAL-LICENSE.md`, and the percentage is billed by yearly invoice. All payments go to Triple Dog Dare LLC DBA Thunk.
-
-Licensing inquiries: my.name.is.tru3@gmail.com
+- **Licensing Inquiries:** `joshua.endsley.klein@gmail.com`
+- **Author & Publications:** Joshua Endsley Klein — [joshuaendsleyklein.substack.com](https://joshuaendsleyklein.substack.com) | ORCID [0009-0005-3361-6930](https://orcid.org/0009-0005-3361-6930)
 
 ## Proof
 
